@@ -55,6 +55,10 @@ function validate(report: Report, models: Roster, previous: Report[]) {
   assert.deepEqual(report.labs.map(lab => lab.name).sort(), [...labs].sort())
   assert(report.labs.some(lab => lab.sources.length), 'No published evidence')
   assert(report.labs.some(lab => lab.forecasts.length), 'No forecasts')
+  if (report.progress) {
+    checkURL(report.progress.url)
+    assert(report.progress.labs.every(l => Number.isInteger(l.rank) && l.rank > 0 && Number.isFinite(l.after.score)))
+  }
   const judges = [models.openai, models.anthropic, models.google, models.xai, models.deepseek]
   for (const lab of report.labs) {
     for (const text of [lab.tldr, lab.growth, lab.hypothesis]) nonempty(text)
@@ -63,14 +67,6 @@ function validate(report: Report, models: Roster, previous: Report[]) {
       nonempty(source.id)
       nonempty(source.title)
     }
-    if (lab.measurement) {
-      const { before, after, sourceIds, metric, protocol } = lab.measurement
-      nonempty(metric)
-      nonempty(protocol)
-      assert(Number.isFinite(before) && Number.isFinite(after))
-      assert(sourceIds.length && sourceIds.every(id => lab.sources.some(s => s.id === id)))
-    }
-    if (lab.rank !== undefined) assert(lab.measurement && Number.isInteger(lab.rank) && lab.rank > 0)
     const ownModel = judges[labs.findIndex(name => name === lab.name)]
     for (const forecast of lab.forecasts) {
       nonempty(forecast.question)

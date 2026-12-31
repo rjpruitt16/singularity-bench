@@ -1,25 +1,18 @@
 import type {Report} from '../contract.ts';
 import {monthWindow} from './dates.ts';
 import type {Lab} from './panel.ts';
-import {suites} from './suites.ts';
+import {indexName, indexURL, jump} from './progress.ts';
 
 type Question = Omit<Report['labs'][number]['forecasts'][number], 'votes'>;
 
-// Freeze the eligible evaluator and setup in the ballot itself. Later editions can change suites.
+/** Code settles this one from the index, so no model has a say in the outcome. */
 export function milestone(lab: Lab, month: string): Question {
-  const {start} = monthWindow(month, 1);
-  const {end} = monthWindow(month, 3);
-  const tests = suites.map(s => `${s.metric} (${s.protocol}, ${s.host})`).join('. ');
+  const {end: from} = monthWindow(month), {end: to} = monthWindow(month, 3);
   return {
-    question: `By ${end}, will our monthly editions cite an independent evaluator showing that a model from ${lab} beat its predecessor on a tracked test?`,
-    deadline: end,
-    criteria: [
-      `Yes if a source in our editions shows that an independent evaluator first published the new result between ${start} and ${end}, inclusive in UTC.`,
-      `Require an original dated publication on the evaluator's own site showing both scores and identifying the ${lab} model and its immediate predecessor in the same model line.`,
-      'The new score must be strictly higher under the same test version, task set, tools and compute budget.',
-      `Only these tests and protocols qualify. ${tests}.`,
-      'Exclude lab self-reports, third-party summaries, undated results and republications.',
-      'No if we published an edition for every month in the window and none of their sources qualify. This records what our searches found, so a no does not prove that no such result exists. Unresolved if an edition is missing, a cited page can no longer be read or the two checks disagree.',
-    ].join(' '),
+    question: `Will ${lab}'s best score on the ${indexName} be at least ${jump} points higher on ${to} than it was on ${from}?`,
+    deadline: to,
+    criteria: `Yes if the highest score among ${lab} models rises by ${jump} or more points between ${from} and ${to}, counting models by release date. No if it rises by less. Both scores come from one copy of Epoch AI's index (${indexURL}), downloaded when we publish the edition that settles this. Gains made before ${from} do not count. Models not yet released do not count. Unresolved if the index is not available.`,
   };
 }
+
+export const isMilestone = (question: string) => question.includes(indexName);

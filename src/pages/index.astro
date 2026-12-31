@@ -2,9 +2,14 @@
 import Shell from '../components/Shell.astro';
 import Logo from '../components/Logo.astro';
 import Orbit from '../components/Orbit.astro';
+import Ranking from '../components/Ranking.astro';
+import Odds from '../components/Odds.astro';
+import { trackRecord } from '../scores';
 import { labs } from '../../contract';
-import { base, reports, current, monthName } from '../data';
+import { base, reports, current, monthName, modelName } from '../data';
 const latest = reports[0];
+const record = trackRecord(reports);
+const judges = latest ? [...new Set(latest.labs.flatMap(l=>l.forecasts.flatMap(f=>f.votes.map(v=>v.model))))].sort() : [];
 const editionURL = latest && base+'editions/'+latest.month+'/';
 ---
 <Shell>
@@ -16,7 +21,7 @@ const editionURL = latest && base+'editions/'+latest.month+'/';
         <p>Which AI labs are improving fastest? We track public evidence across six labs and test what models predict will happen next.</p>
         <div class="actions">
           <a class="button" href={editionURL || base+'specs/'+current+'/'}>{latest?'Read '+monthName(latest.month):'Read the benchmark'} <span>↗</span></a>
-          <a href={latest ? '#labs':'#method'}>{latest?'Lab summaries':'How it works'} ↓</a>
+          <a href={latest ? '#ranking':'#method'}>{latest?'See the ranking':'How it works'} ↓</a>
         </div>
       </div>
       <Orbit/>
@@ -25,11 +30,28 @@ const editionURL = latest && base+'editions/'+latest.month+'/';
   <section class="strip" id="labs">
     <div class="wrap labline">{labs.map(name=><Logo name={name}/>)}</div>
   </section>
-  {latest && <section class="wrap block">
+  {latest && <section class="wrap block" id="ranking">
     <div class="eyeline">{monthName(latest.month)} edition</div>
+    <h2>Who is improving fastest</h2>
+    {latest.progress ? <Ranking progress={latest.progress}/> : <p>The outside index was not available for this edition, so no lab is ranked.</p>}
+  </section>}
+  {latest && <section class="wrap block" id="brief">
     <h2>The month in brief</h2>
     <p class="lead">{latest.summary}</p>
     {latest.labs.map((lab,i)=><a class="digest" href={editionURL+'#lab-'+i}><Logo name={lab.name}/><span>{lab.tldr}</span><span>↗</span></a>)}
+  </section>}
+  {latest && <section class="wrap block" id="forecasts">
+    <h2>What comes next</h2>
+    <Odds report={latest}/>
+    <div class="actions"><a href={editionURL}>Every forecast, vote and reason ↗</a></div>
+  </section>}
+  {latest && <section class="wrap block" id="judges">
+    <h2>The judges</h2>
+    <p>Each model forecasts the other labs, never its own. {record.scored ? 'Lower Brier scores are better. Guessing 50% every time scores 0.250.' : 'Scores appear once the first forecasts come due.'}</p>
+    <ul class="judges">{judges.map(id=>{
+      const row = record.rows.find(r=>r.model===id);
+      return <li><strong>{modelName(id)}</strong><span>{row ? row.judge.toFixed(3)+' over '+row.count+(row.count===1?' forecast':' forecasts') : 'No forecasts due yet'}</span></li>;
+    })}</ul>
   </section>}
   <section class="wrap block split" id="method">
     <div>
@@ -39,7 +61,7 @@ const editionURL = latest && base+'editions/'+latest.month+'/';
       <a href={base+'specs/'+current+'/'}>Explore the methodology · v{current} ↗</a>
     </div>
     <div class="steps">
-      <section><h3>Measure public progress</h3><p>We compare published results under matching test conditions. Each lab gets a short summary and links to the supporting evidence.</p></section>
+      <section><h3>Measure public progress</h3><p>We rank labs by how much their best score rose on an independent index over three months. Each lab gets a short summary with links to the evidence.</p></section>
       <section><h3>Record independent forecasts</h3><p>Outside models read the same evidence and assign probabilities to specific events in the next three months. They vote privately and sit out their own lab.</p></section>
       <section><h3>Check what happened</h3><p>When the deadline passes, we check the public record and score the predictions. Misses remain visible alongside successes.</p></section>
     </div>

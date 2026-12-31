@@ -86,7 +86,7 @@ p.lead {font:420 clamp(24px,2.1vw,32px)/1.36 'Newsreader Variable',serif;max-wid
 .prose pre {padding:16px;overflow:auto;border-radius:8px}
 .prose p code {background:var(--paper);padding:2px 6px}
 .prose li {margin-block:6px}
-details,.metric,.labReport {border-top:1px solid var(--line)}
+details,.labReport {border-top:1px solid var(--line)}
 summary {display:flex;gap:16px;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;font-size:20px;letter-spacing:-.025em;font-weight:550;padding:20px 0}
 summary::-webkit-details-marker {display:none}
 summary::after {content:'+';font-size:24px;color:var(--blue)}
@@ -98,8 +98,6 @@ details[open]>summary::after {content:'−'}
 .forecast p {margin-top:10px}
 .forecast summary {font-size:16px;padding:12px 0}
 .mean {color:var(--blue);font-size:21px;font-weight:600;margin:24px 0 14px}
-.metric {padding:18px 0}
-.metric p {margin:4px 0}
 @media(max-width:930px){
   .labline {display:grid;grid-template-columns:repeat(3,1fr);gap:24px 12px}
   .intro {grid-template-columns:54% 46%}
@@ -141,3 +139,41 @@ details[open]>summary::after {content:'−'}
 .record caption {text-align:left;padding:16px 0;color:var(--body)}
 .record th,.record td {text-align:right;border-bottom:1px solid var(--line);padding:12px 6px}
 .record th:first-child {text-align:left;overflow-wrap:anywhere;max-width:40vw}
+.ranking,.odds {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ranking caption,.odds caption {text-align:left;color:var(--body);font-size:18px;line-height:1.5;padding-bottom:26px}
+.ranking thead th,.odds thead th {text-align:left;font-size:15px;font-weight:510;line-height:1.35;color:var(--body);padding:0 24px 12px 0;vertical-align:bottom}
+.ranking tbody tr,.odds tbody tr {border-top:1px solid var(--line)}
+.ranking tbody td,.ranking tbody th,.odds tbody td,.odds tbody th {text-align:left;padding:20px 24px 20px 0;font-size:18px}
+.ranking small {display:block;margin-top:4px;font-size:14px}
+.ranking .place {width:64px;font-size:30px;font-weight:580;letter-spacing:-.05em}
+.ranking .gain {width:38%}
+.ranking .gain div {display:flex;align-items:center;gap:10px}
+.ranking .gain strong {font-size:21px}
+.ranking .bar {height:14px;min-width:2px;border-radius:0 4px 4px 0;background:var(--blue)}
+.ranking .score strong {font-size:21px}
+.ranking .score span {color:var(--body);font-size:15px}
+.ranking .trend {width:130px;padding-right:0}
+.ranking .trend svg {display:block;width:122px;height:40px}
+.ranking polyline {fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ranking circle {fill:var(--blue)}
+.ranking+.meta {max-width:820px;margin-top:24px;line-height:1.5}
+.odds tbody td {width:36%}
+.odds td strong {display:inline-block;width:3.2em;text-align:right}
+.meter {display:inline-block;vertical-align:middle;width:calc(100% - 3.6em);max-width:260px;height:10px;border-radius:4px;background:#e7edfb;overflow:hidden}
+.meter span {display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0}
+.judges {list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px}
+.judges li {border-top:2px solid var(--ink);padding-top:14px;margin:0}
+.judges strong {display:block;color:var(--ink);font-weight:580}
+.judges span {font-size:15px}
+.report .trend {display:none}
+@media(max-width:760px){
+  .ranking .trend,.ranking thead,.ranking small {display:none}
+  .ranking tbody tr {display:grid;grid-template-columns:40px 1fr auto;align-items:center;padding:16px 0}
+  .ranking tbody td,.ranking tbody th {padding:0;width:auto}
+  .ranking .place {font-size:24px;width:auto}
+  .ranking .gain {grid-area:2/2/3/4;width:100%;margin-top:10px}
+  .odds thead th,.odds tbody td,.odds tbody th {padding-right:12px;font-size:15px}
+  .odds tbody td {width:31%}
+  .odds .meter {display:block;width:100%;margin-bottom:6px}
+  .odds td strong {width:auto}
+}

@@ -1,7 +1,7 @@
 ---
 import { trackRecord } from '../../scores';
 import Shell from '../../components/Shell.astro';
-import { base, reports, monthName } from '../../data';
+import { base, reports, monthName, modelName } from '../../data';
 const scores = trackRecord(reports);
 ---
 <Shell title="Archive">
@@ -16,7 +16,7 @@ const scores = trackRecord(reports);
         <table>
           <caption>Each row compares a judge with the panel on the same questions.</caption>
           <thead><tr><th scope="col">Judge</th><th scope="col">Votes</th><th scope="col">Judge mean</th><th scope="col">Panel mean</th></tr></thead>
-          <tbody>{scores.rows.map(row=><tr><th scope="row">{row.model}</th><td>{row.count}</td><td>{row.judge.toFixed(3)}</td><td>{row.panel.toFixed(3)}</td></tr>)}</tbody>
+          <tbody>{scores.rows.map(row=><tr><th scope="row">{modelName(row.model)}</th><td>{row.count}</td><td>{row.judge.toFixed(3)}</td><td>{row.panel.toFixed(3)}</td></tr>)}</tbody>
         </table>
       </>}
     </section>}

@@ -17,6 +17,13 @@ function fixture(month) {
   return {
     month, version, cutoff: month + '-31T23:59:59Z', cost: 0, credits: 0, hits: 0,
     summary: 'Fictional rehearsal',
+    progress: {
+      name: 'Sample index', url, retrieved: month + '-28', from: '2026-01-31', to: month + '-28',
+      labs: labs.map((lab, i) => ({
+        lab, rank: i + 1, gain: 9 - i, monthGain: 0, before: { model: 'Old', score: 100 },
+        after: { model: injection, score: 109 - i, low: 100, high: 120 }, trend: [null, 100, 109 - i],
+      })),
+    },
     labs: labs.map((name, i) => ({
       name, tldr: 'Sample summary for ' + name, growth: 'Unknown', hypothesis: injection,
       sources: [{ id: '1', title: 'Fixture', date: month + '-05', url }],
@@ -57,10 +64,13 @@ try {
       assert.equal(read('dist', path, file), read(path, file))
     }
   }
+  const home = read('dist/index.html')
+  assert(home.includes('Who is improving fastest') && home.includes('+9') && home.includes('0.160 over 1 forecast'))
+  assert(!home.includes(injection) && !home.includes('NaN'))
   const archive = read('dist/editions/index.html')
   assert(archive.includes('1 scored · 0 unresolved'))
   assert(archive.includes('0.160'))
-  assert(archive.includes(models.openai) && !archive.includes(models.xai))
+  assert(archive.includes('GPT-5.6 Luna') && !archive.includes('Grok 4.7'))
   assert(read('dist/editions', due, 'index.html').includes('Brier score 0.160'))
   console.log('Rehearsal passed for two editions, matched ballots, escaped content and frozen downloads.')
 } finally {

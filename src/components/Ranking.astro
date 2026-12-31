@@ -1,0 +1,28 @@
+---
+import Logo from './Logo.astro';
+import type { Progress } from '../../contract';
+const { progress } = Astro.props as { progress: Progress };
+const top = Math.max(1, ...progress.labs.map(l=>l.gain));
+const scores = progress.labs.flatMap(l=>l.trend).filter(v=>v !== null);
+const low = Math.min(...scores), span = Math.max(1, Math.max(...scores) - low);
+// One shared scale, so the lines can be compared across labs.
+const at = (v:number, i:number, n:number)=>[3 + i/(n-1)*114, 35 - (v-low)/span*30];
+const line = (trend:(number|null)[])=>trend.flatMap((v,i)=>v === null ? [] : [at(v,i,trend.length).map(x=>x.toFixed(1)).join()]).join(' ');
+const day = (date:string)=>new Date(date+'T00:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
+const signed = (n:number)=>n ? '+'+n : '0';
+---
+<table class="ranking">
+  <caption>Rise in each lab’s best score from {day(progress.from)} to {day(progress.to)}. Equal gains share a place.</caption>
+  <thead><tr><th scope="col">Place</th><th scope="col">Lab</th><th scope="col">Points gained in three months</th><th scope="col">Best score</th><th scope="col" class="trend">Past year</th></tr></thead>
+  <tbody>{progress.labs.map(l=>{
+    const end = at(l.after.score, l.trend.length-1, l.trend.length);
+    return <tr>
+      <td class="place">{l.rank}</td>
+      <th scope="row"><Logo name={l.lab}/></th>
+      <td class="gain"><div><span class="bar" style={`width:${l.gain/top*82}%`}/><strong>{signed(l.gain)}</strong></div><small>{signed(l.monthGain)} in the last month</small></td>
+      <td class="score"><strong>{l.after.score.toFixed(1)}</strong> <span>from {l.before.score.toFixed(1)}</span><small>{l.after.model}</small></td>
+      <td class="trend"><svg viewBox="0 0 122 40" role="img" aria-label={`Best score over the past year, now ${l.after.score.toFixed(1)}`}><polyline points={line(l.trend)}/><circle cx={end[0]} cy={end[1]} r="3"/></svg></td>
+    </tr>;
+  })}</tbody>
+</table>
+<p class="meta">Scores combine many tests into one scale. They are estimates with a margin of a few points, and Epoch AI revises them as new tests arrive. Data from Epoch AI, <a href={progress.url}>{progress.name}</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, retrieved {day(progress.retrieved)}. The gains and places are our own calculation.</p>

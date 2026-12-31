@@ -1,0 +1,15 @@
+---
+import Logo from './Logo.astro';
+import { monthName } from '../data';
+import type { Report } from '../../contract';
+const { report } = Astro.props as { report: Report };
+const mean = (votes:{p:number}[])=>Math.round(votes.reduce((sum,v)=>sum+v.p,0)/votes.length*100);
+const rows = report.labs.map(l=>({name:l.name, next:mean(l.forecasts[0].votes), jump:mean(l.forecasts.at(-1)!.votes)})).sort((a,b)=>b.next-a.next);
+const next = monthName(report.labs[0].forecasts[0].deadline.slice(0,7));
+const last = monthName(report.labs[0].forecasts.at(-1)!.deadline.slice(0,7));
+---
+<table class="odds">
+  <caption>The average of four outside judges. No model votes on its own lab.</caption>
+  <thead><tr><th scope="col">Lab</th><th scope="col">Releases a new model in {next}</th><th scope="col">Best score rises 5+ points by the end of {last}</th></tr></thead>
+  <tbody>{rows.map(r=><tr><th scope="row"><Logo name={r.name}/></th>{[r.next,r.jump].map(p=><td><div class="meter"><span style={`width:${p}%`}/></div><strong>{p}%</strong></td>)}</tr>)}</tbody>
+</table>

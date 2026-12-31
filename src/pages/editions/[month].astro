@@ -1,7 +1,8 @@
 ---
 import Shell from '../../components/Shell.astro';
 import Logo from '../../components/Logo.astro';
-import { base, reports, monthName, safeURL } from '../../data';
+import Ranking from '../../components/Ranking.astro';
+import { base, reports, monthName, modelName, safeURL } from '../../data';
 import type { Report } from '../../../contract';
 export function getStaticPaths(){return reports.map(report=>({params:{month:report.month}, props:{report}}))}
 const {report:r} = Astro.props as {report:Report};
@@ -22,15 +23,8 @@ const directory = base+'editions/'+r.month+'/';
   </details>) : <p>No forecasts were due this month.</p>}
   <h2>Lab TLDRs</h2>
   {r.labs.map((lab,i)=><a class="digest" href={'#lab-'+i}><Logo name={lab.name}/><span>{lab.tldr}</span><span>↓</span></a>)}
-  <h2>Measured progress</h2>
-  <p>Ranks apply only within the same test and protocol. A lab without comparable data receives no rank.</p>
-  {r.labs.every(lab=>!lab.measurement) && <p>No matched measurements this month.</p>}
-  {r.labs.map(({name,rank,measurement:m})=>m && <div class="metric">
-    <strong>{name} · {rank ? 'Rank '+rank : 'Unranked'}</strong>
-    <p>{m.metric} · {m.protocol}</p>
-    <p>{m.before}% → {m.after}% ({(m.after-m.before).toLocaleString('en-US',{signDisplay:'always',maximumFractionDigits:3})} points)</p>
-    <small>Sources {m.sourceIds.join(', ')}</small>
-  </div>)}
+  <h2>Who is improving fastest</h2>
+  {r.progress ? <Ranking progress={r.progress}/> : <p>The outside index was not available for this edition, so no lab is ranked.</p>}
   {r.labs.map((lab,i)=><section class="labReport" id={'lab-'+i}>
     <h2><Logo name={lab.name}/></h2>
     <h3>Observed change</h3><p>{lab.growth}</p>
@@ -41,7 +35,7 @@ const directory = base+'editions/'+r.month+'/';
       <p>{f.criteria}</p>
       <p class="meta">Deadline {f.deadline}</p>
       <div class="mean">Panel mean · {pct(f.votes.reduce((sum,v)=>sum+v.p,0)/f.votes.length)}</div>
-      {f.votes.map(v=><details><summary>{v.model} · {pct(v.p)}</summary><p>{v.reason}</p></details>)}
+      {f.votes.map(v=><details><summary>{modelName(v.model)} · {pct(v.p)}</summary><p>{v.reason}</p></details>)}
     </section>)}
     <h3>Evidence</h3>
     {lab.sources.map(s=><p class="meta">[{s.id}] <a href={safeURL(s.url)}>{s.title} ↗</a> · {s.date}</p>)}

@@ -7,12 +7,16 @@ import {models} from './ai.ts';
 import {editorsFor, judgesFor, maker, type Lab} from './panel.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {Web as RealWeb} from './web.ts';
-import {suites} from './suites.ts';
+import type {Row} from './progress.ts';
 import {dueForecasts, questionsFor, run} from './run.ts';
-import {rank, validate} from './validate.ts';
+import {validate} from './validate.ts';
 
 const month = '2026-03';
 const brand: Record<Lab, string> = {'OpenAI': 'GPT', 'Anthropic': 'Claude', 'Google DeepMind': 'Gemini', 'xAI': 'Grok', 'DeepSeek': 'DeepSeek', 'Qwen': 'Qwen'};
+/** An outside index where each lab gains a different amount in each quarter. xAI is not on it. */
+const orgs: [string, number][] = [['OpenAI', 8], ['Anthropic', 8], ['Google DeepMind', 13], ['DeepSeek', 4], ['Alibaba', 0]];
+const index: Row[] = orgs.flatMap(([org, gain]) => [['2025-06-01', 150], ['2026-03-10', 150 + gain]].map(([date, score]) =>
+  ({model: `${org} ${date}`, orgs: [org], date: String(date), score: Number(score), low: 145, high: 170})));
 const slug = (lab: string) => lab.toLowerCase().replace(/\W+/g, '-');
 type Call = {model: string, task: string, data: any};
 type Page = {url: string, date: string, text: string};
@@ -45,10 +49,7 @@ const claim = (e: any, text: string) => ({text, sourceId: e.id, quote: e.text.sp
 function answer({task, data}: Call): any {
   const [e] = data.evidence;
   if (task.includes('"claims"')) {
-    const s = data.evidence.find((x: any) => x.url.includes('arcprize')), lines = s?.text.split('\n');
-    const side = (line: string) => ({model: line.split(' scored')[0], score: Number(line.match(/(\d+)%/)![1]), sourceId: s.id, quote: line});
-    return {claims: [claim(e, `${data.lab} opened a new model to the public.`)], hypothesis: claim(e, 'Wider access may be the priority.'),
-      measurements: s ? [{suiteId: 'arc-agi-2', before: side(lines[1]), after: side(lines[2])}] : []};
+    return {claims: [claim(e, `${data.lab} opened a new model to the public.`)], hypothesis: claim(e, 'Wider access may be the priority.')};
   }
   if (task.includes('"votes"')) return {votes: data.questions.map(() => ({p: 0.6, reason: 'The evidence says little.'}))};
   if (task.includes('"verdicts"')) return {verdicts: data.items.map((i: any) => ({id: i.id, supported: true}))};
@@ -82,7 +83,6 @@ test('publishes six labs with four independent votes on three release forecasts 
   }
   assert.ok(ai.calls.every(c => maker(c.model) !== c.data.lab), 'no model may work on its own lab');
   assert.deepEqual([r.cutoff, r.cost, r.credits, r.hits], ['2026-03-31', 1.25, 7, 3]);
-  assert.match(lab(r, 'Qwen').growth, /first report/);
 });
 
 test('Qwen panel rotates through all five judges; editors avoid their own lab', () => {
@@ -108,32 +108,22 @@ test('every judge of a lab sees the same frozen evidence', async () => {
   assert.ok(seen.length >= 6 && seen.every(e => e === seen[0]) && Object.isFrozen(seen[0]) && Object.isFrozen(seen[0][0]));
 });
 
-test('ranks matched gains, leaves other labs unranked', async () => {
+test('ranks labs from the index, with the arithmetic written by code', async () => {
+  const ai = fakeAI(), r = await run(month, [], fakeWeb(), ai, index);
+  assert.deepEqual(r.progress!.labs.map(l => [l.lab, l.rank]), [['Google DeepMind', 1], ['OpenAI', 2], ['Anthropic', 2], ['DeepSeek', 4], ['Qwen', 5]]);
+  assert.match(r.summary, /^Google DeepMind improved fastest over the last three months, up 13 points/);
+  assert.match(lab(r, 'OpenAI').growth, /at 158\.0\. That is up 8 points in three months, from OpenAI 2025-06-01 at 150\.0/);
+  assert.match(lab(r, 'Qwen').growth, /has not moved/);
+  assert.match(lab(r, 'xAI').growth, /^Not ranked/);
+  const votes = ai.calls.filter(c => c.task.includes('"votes"') && c.data.lab === 'OpenAI');
+  assert.ok(votes.length === 4 && votes.every(c => c.data.index.gainOverPastThreeMonths === 8 && c.data.index.scoreNeededForYes === 163), 'judges see the past record and the target');
+});
+
+test('without the index the edition still publishes, unranked', async () => {
   const r = await run(month, [], fakeWeb(), fakeAI());
-  assert.equal(lab(r, 'xAI').rank, 1);
-  assert.equal(lab(r, 'OpenAI').rank, 2);
-  assert.equal(lab(r, 'Qwen').rank, undefined);
-  assert.match(r.summary, /xAI had the biggest gain among 2 labs.*\+12\.0 points/);
-});
-
-test('one scored lab is not a ranking; different protocols never mix', async () => {
-  const r = await run(month, [], fakeWeb(l => pagesFor(l).filter(p => l !== 'xAI' || !p.url.includes('arcprize'))), fakeAI());
-  assert.ok(lab(r, 'OpenAI').measurement);
-  assert.ok(r.labs.every(l => l.rank === undefined));
-  assert.match(r.summary, /No ranking this month/);
-  const m = lab(r, 'OpenAI').measurement!;
-  assert.equal(rank([{...lab(r, 'OpenAI')}, {...lab(r, 'xAI'), measurement: {...m, protocol: 'other setup'}}]).size, 0);
-});
-
-test('scores hosted anywhere but the evaluator site are ignored', async () => {
-  const r = await run(month, [], fakeWeb(l => pagesFor(l).map(p => ({...p, url: p.url.replace('arcprize.org', 'arcprize.org.evil.test')}))), fakeAI());
-  assert.ok(r.labs.every(l => !l.measurement && l.rank === undefined));
-});
-
-test('growth compares with the latest earlier report on the same test', async () => {
-  const r = await run(month, [await prior('2026-02')], fakeWeb(), fakeAI());
-  assert.match(lab(r, 'OpenAI').growth, /^\+5\.0 points on ARC-AGI-2.*\+0\.0 points against our February 2026 report/);
-  assert.match(lab(r, 'Qwen').growth, /^Not scored/);
+  assert.equal(r.progress, undefined);
+  assert.match(r.summary, /^No ranking this month/);
+  assert.ok(r.labs.every(l => /^Not ranked/.test(l.growth)));
 });
 
 test('sources outside the month, undated, off-topic or unsafe are dropped; no sources means no claim', async () => {
@@ -168,7 +158,6 @@ test('text the reviewer rejects is not published', async () => {
   for (const l of r.labs) {
     assert.match(l.tldr, /no claim passed review/);
     assert.match(l.hypothesis, /does not support/);
-    assert.equal(l.measurement, undefined);
     assert.ok(l.forecasts.every(f => f.votes.every(v => /withheld/.test(v.reason) && v.p === 0.6)));
   }
 });
@@ -220,11 +209,11 @@ test('rejects unfinished months, bad months, unsorted history and empty research
 });
 
 test('validate catches tampering', async () => {
-  const good = await run(month, [], fakeWeb(), fakeAI());
+  const good = await run(month, [], fakeWeb(), fakeAI(), index);
   const broken = (edit: (r: Report) => void) => { const r = structuredClone(good); edit(r); return () => validate(r); };
-  assert.throws(broken(r => { r.labs[0].rank = 1; }), /rank/);
+  assert.throws(broken(r => { r.progress!.labs[1].rank = 1; }), /rank/);
   assert.throws(broken(r => { r.labs[0].forecasts[0].votes[0].model = models.openai; }), /wrong judges/);
-  assert.throws(broken(r => { r.labs[0].measurement!.sourceIds = ['nope']; }), /missing source/);
+  assert.throws(broken(r => { r.progress!.labs[0].after.score = 200; }), /rank does not follow/);
   assert.throws(broken(r => { r.labs[0].forecasts.pop(); }), /three months/);
 });
 
@@ -232,43 +221,31 @@ test('deadlines cross the year end', () => {
   assert.deepEqual(questionsFor('xAI', '2026-12').map(q => q.deadline), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-03-31']);
 });
 
-/** A February edition whose only forecast is xAI's quarterly milestone, issued in December and due at the end of March. */
-async function milestoneCase(hosts: string[], opts: {skip?: string, read?: (url: string) => string} = {}) {
-  const score = (url: string) => `Grok results from ${url}.\nGrok Old scored 40% overall.\nGrok Nova scored 45% overall.`;
-  const page = (h: string, m: string) => ({url: `https://${h}/${m}`, date: `${m}-10`, text: score(h)});
-  const world = (m: string, hs: string[]) => fakeWeb(l => l === 'xAI' ? hs.map(h => page(h, m)) : [{url: `https://news.test/${slug(l)}/${m}`, date: `${m}-10`, text: `${brand[l]} Nova is available through the API.`}]);
-  const split = Math.ceil(hosts.length / 2), history: Report[] = [];
-  for (const [m, hs] of [['2025-12', []], ['2026-01', hosts.slice(0, split)], ['2026-02', hosts.slice(split)]] as [string, string[]][]) {
-    if (m === opts.skip) continue;
-    const r = await run(m, [], world(m, hs), fakeAI());
-    for (const l of r.labs) l.forecasts = m === '2025-12' && l.name === 'xAI' ? l.forecasts.slice(3) : [];
-    history.push(r);
-  }
-  const web = world(month, []), read = web.read.bind(web);
-  web.read = async url => /news\.test/.test(url) ? read(url) : opts.read ? opts.read(url) : score(url);
-  const ai = fakeAI(c => c.task.includes('"outcome"') ? {outcome: 'no'} : c.task.includes('earlier reports') ? {comparable: false} : answer(c));
-  const r = await run(month, history, web, ai);
-  assert.equal(r.resolutions.length, 1);
-  return {...r.resolutions[0], calls: ai.calls.filter(c => c.task.includes('"outcome"'))};
-}
-
-test('a milestone is settled from the editions, and a missing edition blocks a no', async () => {
-  const hosts = [...new Set(suites.map(s => s.host))];
-  const full = await milestoneCase(hosts);
-  assert.equal(full.outcome, 'no');
-  assert.equal(full.calls[0].data.evidence.length, hosts.length, 'uses the sources of both earlier editions');
-  const none = await milestoneCase([]);
-  assert.deepEqual([none.outcome, none.brier, none.calls.length], ['no', 0.36, 0], 'no eligible page is an answer, at no cost');
-  // The January edition is gone, but February covered everything.
-  const gap = await milestoneCase([...hosts, ...hosts], {skip: '2026-01'});
-  assert.match(gap.reason, /no edition for January 2026/);
+test('the quarterly forecast is settled by arithmetic, using the threshold on its ballot', async () => {
+  const dec = await prior('2025-12');
+  for (const l of dec.labs) l.forecasts = l.forecasts.slice(3);
+  const settle = async (rows: Row[]) => {
+    const ai = fakeAI(), r = await run(month, [dec], fakeWeb(), ai, rows);
+    assert.ok(!ai.calls.some(c => c.task.includes('"outcome"')), 'no model has a say');
+    return Object.fromEntries(r.resolutions.map(x => [x.lab, [x.outcome, x.brier]]));
+  };
+  const got = await settle(index);
+  assert.deepEqual([got.OpenAI, got.DeepSeek, got.xAI], [['yes', 0.16], ['no', 0.36], ['unresolved', undefined]]);
+  for (const l of dec.labs) l.forecasts[0].criteria = l.forecasts[0].criteria.replace('rises by 5 or more', 'rises by 9 or more');
+  assert.equal((await settle(index)).OpenAI[0], 'no');
+  assert.ok(Object.values(await settle([])).every(([outcome]) => outcome === 'unresolved'));
 });
 
 test('an unreadable archived page blocks a no; an outage stops the run', async () => {
-  const hosts = [...new Set(suites.map(s => s.host))];
-  const fail = (code: string) => ({read: (url: string): string => { if (url.includes(hosts[0])) throw Object.assign(new Error(code), {code}); return 'Grok page'; }});
-  assert.equal((await milestoneCase(hosts, fail('API_ERROR'))).outcome, 'unresolved');
-  await assert.rejects(milestoneCase(hosts, fail('AUTH_ERROR')), /AUTH_ERROR/);
+  const late = async (code: string) => {
+    const [dec, jan] = [await prior('2025-12'), await prior('2026-01')];
+    for (const r of [dec, jan]) for (const l of r.labs) l.forecasts = r === dec && l.name === 'xAI' ? l.forecasts.slice(0, 1) : [];
+    const web = fakeWeb(), read = web.read.bind(web);
+    web.read = async url => { if (/news\.test\/xai\/1/.test(url)) throw Object.assign(new Error(code), {code}); return read(url).then(t => t ?? 'Grok page'); };
+    return run(month, [dec, jan], web, fakeAI(c => c.task.includes('"outcome"') ? {outcome: 'no'} : answer(c)));
+  };
+  assert.match((await late('API_ERROR')).resolutions[0].reason, /can no longer be read|too few/);
+  await assert.rejects(late('AUTH_ERROR'), /AUTH_ERROR/);
 });
 
 test('a failed optional comparison cannot cost us the edition or its resolutions', async () => {

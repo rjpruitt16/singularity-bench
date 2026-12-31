@@ -43,6 +43,10 @@ GitHub Sponsors support is pending.
 - The benchmark uses OpenRouter directly. We evaluated the [OpenRouter harness](https://github.com/OpenRouterTeam/benchmark-harness). Its Bun-based runner would add a separate runtime, and this project needs to score forecasts months after inference. The model requests and scoring rules live in `engine/`.
 - The release workflow deploys static files only. The SQLite cache and raw article text stay out of the archive. Readers can download the results, specification and run manifest from each edition.
 
+## Data
+
+The ranking uses the [Epoch Capabilities Index](https://epoch.ai/eci) from Epoch AI under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The gains and places are calculated here.
+
 ## Credits
 
 Research concept by Rahmi Pruitt. The website uses [Geist](public/licenses/geist.txt), [Newsreader](public/licenses/newsreader.txt) and [Lobe Icons](public/licenses/lobe-icons.txt).

@@ -23,18 +23,13 @@ function canonical(raw: unknown): string | undefined {
   } catch { return; }
 }
 
-export const hostIs = (url: string, host: string) => {
-  const h = new URL(url).hostname;
-  return h === host || h.endsWith(`.${host}`);
-};
-
 /** Keeps the lines about the lab or a tracked test, so long pages do not lose the relevant part. */
 function excerpt(text: string, brand: RegExp): string {
   if (Buffer.byteLength(text) <= maxBytes) return text;
   const lines = text.split('\n');
   const keep = new Set<number>();
   lines.forEach((line, i) => {
-    if (brand.test(line) || suites.some(s => s.page.some(p => p.test(line)))) [i - 1, i, i + 1].forEach(n => keep.add(n));
+    if (brand.test(line) || suites.some(s => s.page.test(line))) [i - 1, i, i + 1].forEach(n => keep.add(n));
   });
   const picked = lines.filter((_, i) => keep.has(i)).join('\n');
   const from = Buffer.byteLength(picked) <= maxBytes ? 0 : Math.max(0, picked.search(brand) - 500);
@@ -111,9 +106,7 @@ export function labQueries(lab: Lab, window: Window): string[] {
   const when = monthName(window.start);
   const local = lab === 'Qwen' || lab === 'DeepSeek'
     ? [`${lab} ${chinese[lab]} 新模型 发布 评测 ${window.start.slice(0, 4)}年${Number(window.start.slice(5, 7))}月`] : [];
-  // One query per evaluator domain, even if it maintains several tracked tiers.
-  const evaluators = [...new Set(suites.map(s => s.host))].map(host =>
-    `site:${host} ${lab} ${suites.find(s => s.host === host)!.search} ${when}`);
+  const evaluators = suites.map(s => `site:${s.host} ${lab} ${s.search} ${when}`);
   return [
     `site:${official[lab]} ${lab} new model release ${when}`,
     `${lab} new AI model release ${when}`,
