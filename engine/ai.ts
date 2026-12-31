@@ -10,6 +10,7 @@ export const models = {
   opus: 'anthropic/claude-opus-5.6',
   neon: 'google/gemini-4-neon',
   haiku: 'anthropic/claude-haiku-5.5',
+  glm: 'z-ai/glm-5.4',
 } as const;
 
 const api = 'https://openrouter.ai/api/v1';

@@ -83,7 +83,13 @@ jobs:
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-        run: npm run monthly
+        # Paid results are cached, so another attempt resumes under the same budget.
+        run: |
+          for attempt in 1 2 3; do
+            npm run monthly && exit 0
+            [[ $attempt == 3 ]] || sleep 120
+          done
+          exit 1
       - id: checkpoint
         if: always() && (steps.generate.outcome == 'success' || steps.generate.outcome == 'failure')
         name: Protect the budget and page cache for retries
