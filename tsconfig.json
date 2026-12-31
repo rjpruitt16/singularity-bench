@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "module": "NodeNext",
-    "target": "ES2023",
+    "target": "ES2024",
     "types": ["node"],
     "strict": true,
     "noEmit": true,

@@ -12,7 +12,8 @@
     "preview": "astro preview",
     "monthly": "tsx engine/monthly.ts",
     "verify": "tsx engine/monthly.ts --verify",
-    "test": "tsx --test engine/*.test.ts && npm run verify"
+    "test": "tsx --test engine/*.test.ts && npm run verify",
+    "rehearse": "node scripts/rehearse.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^6.0.2",

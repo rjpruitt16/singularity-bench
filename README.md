@@ -35,3 +35,14 @@ Published editions are fixed, versioned snapshots. Later editions record forecas
 ## Support
 
 GitHub Sponsors support is pending.
+
+## How publication works
+
+- The first scheduled run starts on January 1, 2027. If research fails, the workflow can resume from an encrypted checkpoint on the second and third of that month. An expired or unavailable checkpoint prevents those retries from spending another full budget.
+- Run `npm run verify` to check report hashes, specification hashes and links between manifests. A successful release adds one directory under `editions/`. Keep old specifications in `specs/` and introduce a new version for method changes.
+- The benchmark uses OpenRouter directly. We evaluated the [OpenRouter harness](https://github.com/OpenRouterTeam/benchmark-harness). Its Bun-based runner would add a separate runtime, and this project needs to score forecasts months after inference. The model requests and scoring rules live in `engine/`.
+- The release workflow deploys static files only. The SQLite cache and raw article text stay out of the archive. Readers can download the results, specification and run manifest from each edition.
+
+## Credits
+
+Research concept by Rahmi Pruitt. The website uses [Geist](public/licenses/geist.txt), [Newsreader](public/licenses/newsreader.txt) and [Lobe Icons](public/licenses/lobe-icons.txt).

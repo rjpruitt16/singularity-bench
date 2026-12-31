@@ -136,3 +136,8 @@ details[open]>summary::after {content:'−'}
   .labline .lab {font-size:15px}
   .labline .lab span {font-size:22px}
 }
+.record {max-width:840px;margin-bottom:42px}
+.record table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(14px,2vw,17px)}
+.record caption {text-align:left;padding:16px 0;color:var(--body)}
+.record th,.record td {text-align:right;border-bottom:1px solid var(--line);padding:12px 6px}
+.record th:first-child {text-align:left;overflow-wrap:anywhere;max-width:40vw}

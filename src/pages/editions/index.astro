@@ -1,11 +1,25 @@
 ---
+import { trackRecord } from '../../scores';
 import Shell from '../../components/Shell.astro';
 import { base, reports, monthName } from '../../data';
+const scores = trackRecord(reports);
 ---
 <Shell title="Archive">
   <section class="wrap block">
     <h1>Edition archive</h1>
     <p class="lead">Each edition keeps the original questions, votes and benchmark rules. Later reports record how the forecasts turned out.</p>
+    {(scores.scored + scores.unresolved + scores.unmatched > 0) && <section class="record">
+      <h2>Forecast track record</h2>
+      <p>{scores.scored} scored · {scores.unresolved} unresolved{scores.unmatched ? ' · '+scores.unmatched+' without a matched score' : ''}</p>
+      {scores.panelMean !== undefined && <>
+        <p>Mean panel Brier score <strong>{scores.panelMean.toFixed(3)}</strong>. Predicting 50% every time scores 0.250. Lower is better.</p>
+        <table>
+          <caption>Each row compares a judge with the panel on the same questions.</caption>
+          <thead><tr><th scope="col">Judge</th><th scope="col">Votes</th><th scope="col">Judge mean</th><th scope="col">Panel mean</th></tr></thead>
+          <tbody>{scores.rows.map(row=><tr><th scope="row">{row.model}</th><td>{row.count}</td><td>{row.judge.toFixed(3)}</td><td>{row.panel.toFixed(3)}</td></tr>)}</tbody>
+        </table>
+      </>}
+    </section>}
     {reports.length ? reports.map(r=><a class="digest" href={base+'editions/'+r.month+'/'}>
       <strong>{monthName(r.month)}<small>Benchmark v{r.version}</small></strong><span>{r.summary}</span><span>↗</span></a>) :
       <section class="notice"><h2>December 2026</h2><p>Our first report is scheduled for January 1, 2027. The first forecast window covers January through March 2027.</p><a href={base+'specs/'}>Read the specification ↗</a></section>}
