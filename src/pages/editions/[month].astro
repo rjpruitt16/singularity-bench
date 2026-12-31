@@ -1,0 +1,53 @@
+---
+import Shell from '../../components/Shell.astro';
+import Logo from '../../components/Logo.astro';
+import { base, reports, monthName, safeURL } from '../../data';
+import type { Report } from '../../../contract';
+export function getStaticPaths(){return reports.map(report=>({params:{month:report.month}, props:{report}}))}
+const {report:r} = Astro.props as {report:Report};
+const pct = (p:number)=>(p*100).toLocaleString('en-US',{maximumFractionDigits:1})+'%';
+const directory = base+'editions/'+r.month+'/';
+---
+<Shell title={monthName(r.month)}>
+<article class="wrap block prose report">
+  <a href={base+'editions/'}>← Edition archive</a>
+  <h1>{monthName(r.month)}</h1>
+  <p class="lead">{r.summary}</p>
+  <p class="meta">Automated report · Evidence cutoff {r.cutoff} · <a href={base+'specs/'+r.version+'/'}>v{r.version}</a></p>
+  <h2>Forecasts due</h2>
+  {r.resolutions.length ? r.resolutions.map(s=><details>
+    <summary>{s.lab} · {s.outcome} · {s.question}</summary>
+    <p>{s.reason}</p>
+    <p><a href={base+'editions/'+s.month+'/'}>{monthName(s.month)} forecast</a>{s.url && <a href={safeURL(s.url)}> · Source ↗</a>}{s.brier !== undefined && ' · Brier score '+s.brier.toFixed(3)}</p>
+  </details>) : <p>No forecasts were due this month.</p>}
+  <h2>Lab TLDRs</h2>
+  {r.labs.map((lab,i)=><a class="digest" href={'#lab-'+i}><Logo name={lab.name}/><span>{lab.tldr}</span><span>↓</span></a>)}
+  <h2>Measured progress</h2>
+  <p>Ranks apply only within the same test and protocol. A lab without comparable data receives no rank.</p>
+  {r.labs.every(lab=>!lab.measurement) && <p>No matched measurements this month.</p>}
+  {r.labs.map(({name,rank,measurement:m})=>m && <div class="metric">
+    <strong>{name} · {rank ? 'Rank '+rank : 'Unranked'}</strong>
+    <p>{m.metric} · {m.protocol}</p>
+    <p>{m.before}% → {m.after}% ({(m.after-m.before).toLocaleString('en-US',{signDisplay:'always',maximumFractionDigits:3})} points)</p>
+    <small>Sources {m.sourceIds.join(', ')}</small>
+  </div>)}
+  {r.labs.map((lab,i)=><section class="labReport" id={'lab-'+i}>
+    <h2><Logo name={lab.name}/></h2>
+    <h3>Observed change</h3><p>{lab.growth}</p>
+    <h3>Private capability hypothesis</h3><p>{lab.hypothesis}</p>
+    <h3>Three-month forecasts</h3>
+    {lab.forecasts.map(f=><section class="forecast">
+      <strong>{f.question}</strong>
+      <p>{f.criteria}</p>
+      <p class="meta">Deadline {f.deadline}</p>
+      <div class="mean">Panel mean · {pct(f.votes.reduce((sum,v)=>sum+v.p,0)/f.votes.length)}</div>
+      {f.votes.map(v=><details><summary>{v.model} · {pct(v.p)}</summary><p>{v.reason}</p></details>)}
+    </section>)}
+    <h3>Evidence</h3>
+    {lab.sources.map(s=><p class="meta">[{s.id}] <a href={safeURL(s.url)}>{s.title} ↗</a> · {s.date}</p>)}
+  </section>)}
+  <h2>Run details</h2>
+  <p>Inference ${r.cost.toFixed(4)} · {r.credits} Firecrawl credits · {r.hits} cache hits</p>
+  <div class="actions"><a href={directory+'report.json'} download>Report JSON</a><a href={directory+'spec.md'} download>Frozen specification</a><a href={directory+'manifest.json'} download>Run manifest</a></div>
+</article>
+</Shell>

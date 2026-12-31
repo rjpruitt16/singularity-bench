@@ -1,0 +1,13 @@
+---
+import Shell from '../../components/Shell.astro';
+import { base, reports, monthName } from '../../data';
+---
+<Shell title="Archive">
+  <section class="wrap block">
+    <h1>Edition archive</h1>
+    <p class="lead">Each edition keeps the original questions, votes and benchmark rules. Later reports record how the forecasts turned out.</p>
+    {reports.length ? reports.map(r=><a class="digest" href={base+'editions/'+r.month+'/'}>
+      <strong>{monthName(r.month)}<small>Benchmark v{r.version}</small></strong><span>{r.summary}</span><span>↗</span></a>) :
+      <section class="notice"><h2>December 2026</h2><p>Our first report is scheduled for January 1, 2027. The first forecast window covers January through March 2027.</p><a href={base+'specs/'}>Read the specification ↗</a></section>}
+  </section>
+</Shell>

@@ -1,0 +1,12 @@
+---
+import openai from '@lobehub/icons-static-svg/icons/openai.svg?raw';
+import anthropic from '@lobehub/icons-static-svg/icons/anthropic.svg?raw';
+import deepmind from '@lobehub/icons-static-svg/icons/deepmind-color.svg?raw';
+import xai from '@lobehub/icons-static-svg/icons/xai.svg?raw';
+import deepseek from '@lobehub/icons-static-svg/icons/deepseek-color.svg?raw';
+import qwen from '@lobehub/icons-static-svg/icons/qwen-color.svg?raw';
+import { labIcons } from '../data';
+const logos:Record<string,string> = {openai, anthropic, deepmind, xai, deepseek, qwen};
+const {name} = Astro.props;
+---
+<span class="lab"><span aria-hidden="true" set:html={logos[labIcons[name]] || ''}/>{name}</span>

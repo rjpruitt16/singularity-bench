@@ -1,0 +1,9 @@
+---
+import Shell from '../../components/Shell.astro';
+import { base, specs } from '../../data';
+---
+<Shell title="Methodology"><section class="wrap block">
+<h1>Methodology</h1>
+<p class="lead">The benchmark measures observed progress and forecast accuracy. Every edition cites the version of the rules used for that run.</p>
+{specs.map(({version},i)=><a class="digest" href={base+'specs/'+version+'/'}><strong>Version {version}</strong><span>{i===0?'Current specification':'Earlier specification'}</span><span>↗</span></a>)}
+</section></Shell>

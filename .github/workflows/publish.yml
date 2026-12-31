@@ -1,0 +1,157 @@
+name: Publish Singularity Bench
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 1 * *'
+    # Recover failed rounds without paying for a fresh round.
+    - cron: '17 3 2,3 * *'
+  workflow_dispatch:
+    inputs:
+      monthly:
+        description: Run the paid round for the previous UTC month if unpublished
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.monthly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    defaults:
+      run:
+        shell: bash
+    concurrency:
+      group: monthly-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.commit.outputs.published }}
+    steps:
+      # Re-read main after acquiring the lock, including on a rerun.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - id: round
+        name: Check for an existing edition
+        run: |
+          month=$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)
+          if [[ "$month" < 2026-12 || -e "editions/$month" ]]; then
+            echo "No new edition due for $month"
+            exit 0
+          fi
+          echo "month=$month" >> "$GITHUB_OUTPUT"
+          echo "GIT_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - if: steps.round.outputs.month
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - if: steps.round.outputs.month
+        run: npm ci && npm test
+      # GitHub caches may be read by forks. Cache only encrypted bytes.
+      - if: steps.round.outputs.month
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: round.gpg
+          key: round-${{ steps.round.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            round-${{ steps.round.outputs.month }}-
+      - if: steps.round.outputs.month
+        name: Restore encrypted SQLite checkpoint
+        env:
+          PASSWORD: ${{ secrets.BENCH_CACHE_PASSWORD }}
+        run: |
+          test -n "$PASSWORD"
+          mkdir -p private
+          if [[ "${{ github.event.schedule }}" == '17 3 2,3 * *' && ! -f round.gpg ]]; then
+            echo 'No encrypted checkpoint to resume. Refusing a second full budget.'
+            exit 1
+          fi
+          if [[ -f round.gpg ]]; then
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --decrypt round.gpg 3<<<"$PASSWORD" | tar -xf - -C private
+          fi
+      - id: generate
+        if: steps.round.outputs.month
+        name: Produce the monthly edition
+        timeout-minutes: 65
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: npm run monthly
+      - id: checkpoint
+        if: always() && (steps.generate.outcome == 'success' || steps.generate.outcome == 'failure')
+        name: Protect the budget and page cache for retries
+        env:
+          PASSWORD: ${{ secrets.BENCH_CACHE_PASSWORD }}
+        run: |
+          if [[ -f private/cache.sqlite ]]; then
+            tar -C private -cf - . | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 -o round.gpg 3<<<"$PASSWORD"
+            echo "saved=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: always() && steps.checkpoint.outputs.saved == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: round.gpg
+          key: round-${{ steps.round.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - id: commit
+        if: success() && steps.round.outputs.month
+        name: Append this edition only
+        env:
+          MONTH: ${{ steps.round.outputs.month }}
+        run: |
+          npm run verify
+          npm run build
+          git add -- "editions/$MONTH/report.json" "editions/$MONTH/manifest.json" "editions/$MONTH/spec.md"
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish the $MONTH edition"
+          git push origin HEAD:main
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+  # GITHUB_TOKEN commits do not trigger push workflows. Build here as well.
+  build:
+    needs: research
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.research.result == 'skipped' || needs.research.outputs.published == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: always() && !cancelled() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

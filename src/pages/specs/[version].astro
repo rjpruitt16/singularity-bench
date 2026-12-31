@@ -1,0 +1,13 @@
+---
+import Shell from '../../components/Shell.astro';
+import { base, specs } from '../../data';
+export function getStaticPaths(){return specs.map(({version})=>({params:{version}}))}
+const {version} = Astro.params;
+const {Content} = specs.find(s=>s.version===version)!;
+---
+<Shell title={'Benchmark v'+version}>
+<article class="wrap block prose">
+<a href={base+'specs/'}>← All versions</a>
+<Content/>
+</article>
+</Shell>

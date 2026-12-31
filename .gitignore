@@ -1,0 +1,10 @@
+.env*
+*.sqlite*
+node_modules/
+dist/
+.astro/
+.cache/
+private/
+.DS_Store
+round.gpg
+.release-*/

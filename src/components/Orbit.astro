@@ -1,0 +1,26 @@
+---
+/* A toroidal field of tipped ellipses. The negative space forms the central aperture. */
+const rings = Array.from({length:176}, (_, i) => {
+  const t = 2*Math.PI*i/176;
+  const wobble = Math.sin(t*3+.5);
+  const radius = 155+14*wobble;
+  return {angle:i*360/176, x:radius, rx:104+22*wobble, ry:68+22*Math.cos(t*3), tilt:32+12*Math.cos(t*2), alpha:0.47+0.24*Math.cos(t+.4)};
+});
+---
+<svg class="orbit" aria-hidden="true" viewBox="-338 -280 676 560" fill="none">
+  <defs>
+    <radialGradient id="aura"><stop stop-color="#9ad6ff" stop-opacity=".47"/><stop offset=".75" stop-color="#cfdeff" stop-opacity=".4"/><stop offset="1" stop-color="#dbeaff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2=".86" y2="1"><stop stop-color="#579eff"/><stop offset=".54" stop-color="#123ce5"/><stop offset="1" stop-color="#172c9e"/></linearGradient>
+  </defs>
+  <ellipse rx="343" ry="284" fill="url(#aura)"/>
+  <g transform="rotate(-23) scale(1.07 .79)">
+    <g stroke="#6985d9" opacity=".57" stroke-width=".75">
+      <circle r="292" stroke-dasharray="2 5"/><circle r="311" stroke-dasharray=".5 8"/>
+      <circle r="251"/><circle r="197" stroke-dasharray="2 5"/>
+    </g>
+    {rings.map(r=><ellipse transform={`rotate(${r.angle}) translate(${r.x} 0) rotate(${r.tilt})`} rx={r.rx} ry={r.ry} stroke="url(#ink)" stroke-width="1.22" opacity={r.alpha}/>)}
+    {[8,66,133,203,267,326].map((angle,i)=><g transform={`rotate(${angle}) translate(292 0)`} fill="#2349ef">
+      <circle r={i%2 ? 4:5}/><circle r="10" stroke="#2349ef" opacity=".5" fill="none"/>
+    </g>)}
+  </g>
+</svg>
